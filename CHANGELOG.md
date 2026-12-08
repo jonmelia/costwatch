@@ -5,6 +5,11 @@ All notable changes to costwatch. The format follows
 [semantic versioning](https://semver.org/): the CLI options, exit codes, check IDs and JSON
 output (`schema_version`) are the public interface.
 
+## [1.2.6] - 2026-12-08
+
+### Changed
+- Prices updated from the AWS price list published 2026-12-07.
+
 ## [1.2.5] - 2026-11-30
 
 ### Changed
@@ -121,6 +126,7 @@ output (`schema_version`) are the public interface.
 - `--owners`: owners from tags, then the CloudTrail creator.
 - `policy` command printing the read-only IAM policy.
 
+[1.2.6]: https://github.com/jonmelia/costwatch/compare/v1.2.5...v1.2.6
 [1.2.5]: https://github.com/jonmelia/costwatch/compare/v1.2.4...v1.2.5
 [1.2.4]: https://github.com/jonmelia/costwatch/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/jonmelia/costwatch/compare/v1.2.2...v1.2.3
