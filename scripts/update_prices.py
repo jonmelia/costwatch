@@ -26,6 +26,7 @@ REAL_REGION = re.compile(r"^[a-z]{2}(-gov)?-[a-z]+-\d$")
 REGION_PREFIX = re.compile(r"^[A-Z]{2,4}\d?-")
 REQUIRED = ("snapshot_gb_month", "nat_gateway_hour", "rds_backup_gb_month", "logs_gb_month")
 MIN_INSTANCE_TYPES = 100
+EBS_VOLUMES = {"gp2", "gp3", "io1", "io2", "sc1", "st1", "standard"}
 
 RDS_ENGINES = {"PostgreSQL", "MySQL", "MariaDB", "Aurora PostgreSQL", "Aurora MySQL"}
 RDS_STORAGE = {
@@ -82,6 +83,10 @@ def region_prices(region: str, urls: dict[str, str]) -> dict:
     for r in rows(urls["AmazonEC2"]):
         family, usage = r["Product Family"], r["usage"]
         volume = r.get("Volume API Name", "")
+        # The list also has Multi-AZ volumes (EBS:VolumeUsage.MULTI_AZ_1.gp3, at twice the price)
+        # and newer variants (gp3a, io2a), which would otherwise overwrite the standard price
+        if "MULTI_AZ" in usage or volume not in EBS_VOLUMES:
+            volume = ""
         if family == "Storage" and usage.startswith("EBS:VolumeUsage") and volume:
             p["ebs_gb_month"][volume] = price(r)
         elif family == "System Operation" and r.get("Group") == "EBS IOPS" and volume:
@@ -143,6 +148,10 @@ def validate(result: dict[str, dict]) -> list[str]:
         problems += [
             f"{region}: no EBS {v} price" for v in ("gp2", "gp3") if v not in p["ebs_gb_month"]
         ]
+        ebs = p["ebs_gb_month"]
+        if "gp2" in ebs and "gp3" in ebs and ebs["gp3"] >= ebs["gp2"]:
+            # gp3 has always been 20% cheaper; if not, we've likely picked up the wrong row
+            problems.append(f"{region}: EBS gp3 ({ebs['gp3']}) not cheaper than gp2 ({ebs['gp2']})")
         if len(p["ec2_hour"]) < MIN_INSTANCE_TYPES:
             problems.append(f"{region}: only {len(p['ec2_hour'])} instance types")
         if "PostgreSQL" not in p["rds_hour"]:
