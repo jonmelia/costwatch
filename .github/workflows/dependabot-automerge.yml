@@ -58,7 +58,8 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           PR: ${{ github.event.pull_request.html_url }}
+        # No checkout here, so gh can't infer the repository from a local clone
         run: |
-          gh label create "needs review" --color D93F0B --force \
+          gh label create "needs review" --repo "$GITHUB_REPOSITORY" --color D93F0B --force \
             --description "Unusual price changes or a major dependency update; check before merging"
           gh pr edit "$PR" --add-label "needs review"
