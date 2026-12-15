@@ -159,6 +159,28 @@ def validate(result: dict[str, dict]) -> list[str]:
     return problems
 
 
+def shipped_regions(path: Path) -> set[str]:
+    """Regions in the price file we're replacing, if there is one."""
+    if not path.exists():
+        return set()
+    return set(json.loads(gzip.decompress(path.read_bytes()))["regions"])
+
+
+def drop_incomplete_new_regions(result: dict[str, dict], shipped: set[str]) -> list[str]:
+    """Leave out regions AWS has only partly priced so far, until they're complete.
+
+    A newly launched region (sa-west-1 in Dec 2026) can appear in the price list before all its
+    services do. Only regions we don't ship yet are dropped: one we already ship that loses
+    prices still fails validation, as that more likely means a parsing slip.
+    """
+    notes = []
+    for region in sorted(set(result) - shipped):
+        if problems := validate({region: result[region]}):
+            del result[region]
+            notes.append(f"skip new region {region} until it's fully priced: {'; '.join(problems)}")
+    return notes
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--region", action="append", help="Only these regions")
@@ -190,6 +212,8 @@ def main() -> int:
             result[region] = future.result()
             print(f"{region}: {len(result[region]['ec2_hour'])} instance types", file=sys.stderr)
 
+    for note in drop_incomplete_new_regions(result, shipped_regions(args.output)):
+        print(note, file=sys.stderr)
     if problems := validate(result):
         print("refusing to write incomplete prices:", *problems, sep="\n  ", file=sys.stderr)
         return 1

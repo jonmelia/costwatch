@@ -6,12 +6,16 @@ name: Dependabot auto-merge
 # reviewed by a person. Set the repository variable DEPENDABOT_AUTOMERGE to
 # `off` to pause this (during a release freeze, say) without editing any config.
 #
-# pull_request_target so the job can read the costwatch-prices GitHub App secrets (runs started by
-# Dependabot on `pull_request` only see Dependabot secrets). It never checks out or runs the pull
-# request's code: it only reads Dependabot's metadata and calls the API. The merge is made with the
-# App token rather than GITHUB_TOKEN so the push to main starts CI and Auto release.
+# A plain `pull_request` trigger: GitHub blocks `pull_request_target` on public repositories by
+# default (from Dec 2026), and runs started by Dependabot get only Dependabot secrets either way.
+# So the costwatch-prices GitHub App key must also be stored as a Dependabot secret:
+#   gh secret set PRICES_APP_PRIVATE_KEY --app dependabot < key.pem
+# (and PRICES_APP_CLIENT_ID too, should repository variables not reach Dependabot runs). The job
+# never checks out or runs the pull request's code: it only reads Dependabot's metadata and calls
+# the API. The merge is made with the App token rather than GITHUB_TOKEN so the push to main
+# starts CI and Auto release.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
 
 permissions:
@@ -19,7 +23,11 @@ permissions:
 
 jobs:
   automerge:
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && vars.DEPENDABOT_AUTOMERGE != 'off'
+    # Both checks, as GitHub recommends: the PR is Dependabot's, and so is the push that ran this
+    if: >-
+      github.actor == 'dependabot[bot]'
+      && github.event.pull_request.user.login == 'dependabot[bot]'
+      && vars.DEPENDABOT_AUTOMERGE != 'off'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -28,7 +36,7 @@ jobs:
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app
         with:
-          client-id: ${{ vars.PRICES_APP_CLIENT_ID }}
+          client-id: ${{ vars.PRICES_APP_CLIENT_ID || secrets.PRICES_APP_CLIENT_ID }}
           private-key: ${{ secrets.PRICES_APP_PRIVATE_KEY }}
       - name: Decide whether a person should look
         id: review
